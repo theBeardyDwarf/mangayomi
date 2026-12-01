@@ -1,15 +1,3 @@
-La captura muestra el error exacto en `getPageList` (línea 488):
-`TypeError: not a function`
-
-Esto ocurre porque dentro de `gg.js`, el archivo original de Hitomi inicia con `var gg = {};` en lugar de usar el parámetro `gg` que le pasamos a `new Function("gg", ...)`, por lo que al ejecutar `evalFn(gg)` se crea una variable local `var gg = {}` que sombrea el argumento y deja vacío el objeto externo (`gg.s` queda `undefined`).
-
-Para corregirlo sin depender de variables globales ni de `new Function`, reemplaza `var gg = {};` por `return` en `ggBody` o parsea `gg.js` directamente de forma limpia.
-
-### Archivo completo: `mangas.js` (Versión `0.0.8`)
-
-Aquí tienes el archivo **`mangas.js` completo** actualizado a **`0.0.8`** con esa línea corregida (recuerda subir también `"version": "0.0.8"` en tu `index.json`):
-
-```javascript
 const mangayomiSources = [
     {
         "name": "TuMangaOnline",
@@ -20,7 +8,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.8",
+        "version": "0.0.9",
         "pkgPath": "mangas.js"
     },
     {
@@ -32,7 +20,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.8",
+        "version": "0.0.9",
         "pkgPath": "mangas.js"
     },
     {
@@ -44,7 +32,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.8",
+        "version": "0.0.9",
         "pkgPath": "mangas.js"
     },
     {
@@ -56,7 +44,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.8",
+        "version": "0.0.9",
         "pkgPath": "mangas.js"
     },
     {
@@ -68,7 +56,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.8",
+        "version": "0.0.9",
         "pkgPath": "mangas.js"
     },
     {
@@ -80,7 +68,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.8",
+        "version": "0.0.9",
         "pkgPath": "mangas.js"
     },
     {
@@ -92,7 +80,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.8",
+        "version": "0.0.9",
         "pkgPath": "mangas.js"
     },
     {
@@ -104,7 +92,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": true,
-        "version": "0.0.8",
+        "version": "0.0.9",
         "pkgPath": "mangas.js"
     }
 ];
@@ -480,13 +468,7 @@ class DefaultExtension extends MProvider {
             const ltnUrl = "https://ltn.gold-usergeneratedcontent.net";
             const id = fullUrl.match(/(\d+)\.html/)[1];
             const ggRes = await this.client.get(`${ltnUrl}/gg.js`, defaultHeaders);
-            const ggBody = ggRes.body;
-
-            // Eliminar "var gg = {};" del script de Hitomi para que use el objeto 'gg' inyectado
-            const cleanGg = ggBody.replace(/var\s+gg\s*=\s*\{\s*\}\s*;?/, "");
-            const gg = {};
-            const evalFn = new Function("gg", cleanGg + "; return gg;");
-            evalFn(gg);
+            const gg = (new Function(ggRes.body + "\nreturn gg;"))();
 
             const infoRes = await this.client.get(`${ltnUrl}/galleries/${id}.js`, defaultHeaders);
             const info = JSON.parse(infoRes.body.replace(/^var\s+galleryinfo\s*=\s*/, "").replace(/;?\s*$/, ""));
@@ -529,5 +511,3 @@ class DefaultExtension extends MProvider {
     getFilterList() { return []; }
     getSourcePreferences() { return []; }
 }
-
-```
