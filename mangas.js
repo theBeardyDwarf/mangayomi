@@ -8,7 +8,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.3",
+        "version": "0.0.4",
         "pkgPath": "mangas.js"
     },
     {
@@ -20,7 +20,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.3",
+        "version": "0.0.4",
         "pkgPath": "mangas.js"
     },
     {
@@ -32,7 +32,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.3",
+        "version": "0.0.4",
         "pkgPath": "mangas.js"
     },
     {
@@ -44,7 +44,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.3",
+        "version": "0.0.4",
         "pkgPath": "mangas.js"
     },
     {
@@ -56,7 +56,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.3",
+        "version": "0.0.4",
         "pkgPath": "mangas.js"
     },
     {
@@ -68,7 +68,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.3",
+        "version": "0.0.4",
         "pkgPath": "mangas.js"
     },
     {
@@ -80,19 +80,19 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.3",
+        "version": "0.0.4",
         "pkgPath": "mangas.js"
     },
     {
         "name": "Hitomi",
         "lang": "all",
         "baseUrl": "https://hitomi.la",
-        "apiUrl": "https://ltn.hitomi.la",
+        "apiUrl": "https://ltn.gold-usergeneratedcontent.net",
         "iconUrl": "https://hitomi.la/favicon-32x32.png",
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": true,
-        "version": "0.0.3",
+        "version": "0.0.4",
         "pkgPath": "mangas.js"
     }
 ];
@@ -195,7 +195,7 @@ class DefaultExtension extends MProvider {
         }
 
         if (engine === "hitomi") {
-            const ltnUrl = "https://ltn.hitomi.la";
+            const ltnUrl = "https://ltn.gold-usergeneratedcontent.net";
             const perPage = 25;
             const start = (page - 1) * perPage;
             const end = start + perPage - 1;
@@ -228,7 +228,7 @@ class DefaultExtension extends MProvider {
                 const imgEl = bDoc.selectFirst("img");
                 let rawImg = sourceEl?.attr("srcset")?.split(" ")[0] || imgEl?.attr("data-src") || imgEl?.attr("src") || "";
                 if (rawImg.startsWith("//")) rawImg = `https:${rawImg}`;
-                else if (rawImg.startsWith("/")) rawImg = `https://tn.hitomi.la${rawImg}`;
+                else if (rawImg.startsWith("/")) rawImg = `https://tn.gold-usergeneratedcontent.net${rawImg}`;
 
                 if (title && rawLink) {
                     list.push({ name: title, imageUrl: rawImg, link });
@@ -292,7 +292,7 @@ class DefaultExtension extends MProvider {
         }
 
         if (engine === "hitomi") {
-            const ltnUrl = "https://ltn.hitomi.la";
+            const ltnUrl = "https://ltn.gold-usergeneratedcontent.net";
             const idMatch = fullUrl.match(/(\d+)\.html/);
             const id = idMatch ? idMatch[1] : fullUrl.split("-").pop().replace(".html", "");
             const infoUrl = `${ltnUrl}/galleries/${id}.js`;
@@ -303,7 +303,7 @@ class DefaultExtension extends MProvider {
             const hash = info.files[0].hash;
             const sub = hash.slice(-1);
             const dir = hash.slice(-3, -1);
-            const imageUrl = `https://tn.hitomi.la/webpbigtn/${sub}/${dir}/${hash}.webp`;
+            const imageUrl = `https://tn.gold-usergeneratedcontent.net/webpbigtn/${sub}/${dir}/${hash}.webp`;
             const genre = (info.tags || []).map(t => t.tag);
             const author = (info.artists || []).map(a => a.artist).join(", ");
 
@@ -443,7 +443,7 @@ class DefaultExtension extends MProvider {
         }
 
         if (engine === "hitomi") {
-            const ltnUrl = "https://ltn.hitomi.la";
+            const ltnUrl = "https://ltn.gold-usergeneratedcontent.net";
             const id = fullUrl.match(/(\d+)\.html/)[1];
             const ggRes = await this.client.get(`${ltnUrl}/gg.js`, this.getHeaders(fullUrl));
             const ggBody = ggRes.body;
@@ -468,7 +468,7 @@ class DefaultExtension extends MProvider {
                 const s = parseInt(hash.slice(-1) + hash.slice(-3, -1), 16);
                 const oVal = cases.has(s) ? altO : defaultO;
                 const subdomain = String.fromCharCode(97 + oVal) + "a";
-                return `https://${subdomain}.hitomi.la/webp/${bVal}${s}/${hash}.webp`;
+                return `https://${subdomain}.gold-usergeneratedcontent.net/webp/${bVal}${s}/${hash}.webp`;
             });
         }
 
