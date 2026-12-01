@@ -8,7 +8,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.1.0",
+        "version": "0.1.2",
         "pkgPath": "mangas.js"
     },
     {
@@ -20,7 +20,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.1.0",
+        "version": "0.1.2",
         "pkgPath": "mangas.js"
     },
     {
@@ -32,7 +32,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.1.0",
+        "version": "0.1.2",
         "pkgPath": "mangas.js"
     },
     {
@@ -44,7 +44,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.1.0",
+        "version": "0.1.2",
         "pkgPath": "mangas.js"
     },
     {
@@ -56,7 +56,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.1.0",
+        "version": "0.1.2",
         "pkgPath": "mangas.js"
     },
     {
@@ -68,7 +68,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.1.0",
+        "version": "0.1.2",
         "pkgPath": "mangas.js"
     },
     {
@@ -80,19 +80,19 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.1.0",
+        "version": "0.1.2",
         "pkgPath": "mangas.js"
     },
     {
         "name": "Hitomi",
         "lang": "all",
-        "baseUrl": "https://hitomi.la",
+        "baseUrl": "https://ltn.gold-usergeneratedcontent.net",
         "apiUrl": "https://ltn.gold-usergeneratedcontent.net",
-        "iconUrl": "https://hitomi.la/favicon-32x32.png",
+        "iconUrl": "https://ltn.gold-usergeneratedcontent.net/favicon-32x32.png",
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": true,
-        "version": "0.1.0",
+        "version": "0.1.2",
         "pkgPath": "mangas.js"
     }
 ];
@@ -104,6 +104,12 @@ class DefaultExtension extends MProvider {
     }
 
     getHeaders(url) {
+        if (this.source.name === "Hitomi") {
+            return {
+                "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+                "Referer": "https://hitomi.la/"
+            };
+        }
         return {
             "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
             "Referer": this.source.baseUrl + "/"
@@ -230,8 +236,7 @@ class DefaultExtension extends MProvider {
                 const bDoc = new Document(bRes.body);
                 const a = bDoc.selectFirst("h1.lillie a, h1 a");
                 const title = a?.text?.trim();
-                const rawLink = a?.attr("href") || "";
-                const link = rawLink.startsWith("http") ? rawLink : `https://hitomi.la${rawLink}`;
+                const link = `${ltnUrl}/galleries/${id}.js`;
 
                 const sourceEl = bDoc.selectFirst("picture source");
                 const imgEl = bDoc.selectFirst("img");
@@ -239,7 +244,7 @@ class DefaultExtension extends MProvider {
                 if (rawImg.startsWith("//")) rawImg = `https:${rawImg}`;
                 else if (rawImg.startsWith("/")) rawImg = `https://tn.gold-usergeneratedcontent.net${rawImg}`;
 
-                if (title && rawLink) {
+                if (title) {
                     list.push({ name: title, imageUrl: rawImg, link });
                 }
             }
@@ -302,8 +307,8 @@ class DefaultExtension extends MProvider {
 
         if (engine === "hitomi") {
             const ltnUrl = "https://ltn.gold-usergeneratedcontent.net";
-            const idMatch = fullUrl.match(/(\d+)\.html/);
-            const id = idMatch ? idMatch[1] : fullUrl.split("-").pop().replace(".html", "");
+            const idMatch = fullUrl.match(/(\d+)/);
+            const id = idMatch[1];
             const infoUrl = `${ltnUrl}/galleries/${id}.js`;
             const iRes = await this.client.get(infoUrl, this.getHeaders(infoUrl));
             const jsonStr = iRes.body.replace(/^var\s+galleryinfo\s*=\s*/, "").replace(/;?\s*$/, "");
@@ -325,7 +330,7 @@ class DefaultExtension extends MProvider {
                 genre,
                 chapters: [{
                     name: `Galería completa (${info.files.length} págs.)`,
-                    url: `https://hitomi.la/reader/${id}.html`,
+                    url: `${ltnUrl}/galleries/${id}.js`,
                     dateUpload: String(Date.parse(info.date) || Date.now()),
                     scanlator: ""
                 }]
@@ -466,7 +471,8 @@ class DefaultExtension extends MProvider {
 
         if (engine === "hitomi") {
             const ltnUrl = "https://ltn.gold-usergeneratedcontent.net";
-            const id = fullUrl.match(/(\d+)\.html/)[1];
+            const id = fullUrl.match(/(\d+)/)[1];
+
             const ggRes = await this.client.get(`${ltnUrl}/gg.js`, defaultHeaders);
             const gg = (new Function("var gg = {};\n" + ggRes.body + "\nreturn gg;"))();
 
@@ -475,16 +481,19 @@ class DefaultExtension extends MProvider {
 
             const hitomiImgHeaders = {
                 "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
-                "Referer": `https://hitomi.la/reader/${id}.html`
+                "Referer": "https://hitomi.la/"
             };
 
             return info.files.map(file => {
                 const hash = file.hash;
                 const s = gg.s ? gg.s(hash) : parseInt(hash.slice(-1) + hash.slice(-3, -1), 16);
                 const m = gg.m ? gg.m(s) : 0;
-                const ext = file.haswebp ? "webp" : (file.hasavif ? "avif" : "webp");
-                const prefix = ext === "avif" ? "a" : "w";
+
+                const useAvif = file.hasavif === 1;
+                const ext = useAvif ? "avif" : "webp";
+                const prefix = useAvif ? "a" : "w";
                 const subdomain = `${prefix}${m + 1}`;
+
                 return {
                     url: `https://${subdomain}.gold-usergeneratedcontent.net/${ext}/${gg.b}${s}/${hash}.${ext}`,
                     headers: hitomiImgHeaders
