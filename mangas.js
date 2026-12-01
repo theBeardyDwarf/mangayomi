@@ -8,7 +8,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.2",
+        "version": "0.0.3",
         "pkgPath": "mangas.js"
     },
     {
@@ -20,7 +20,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.2",
+        "version": "0.0.3",
         "pkgPath": "mangas.js"
     },
     {
@@ -32,7 +32,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.2",
+        "version": "0.0.3",
         "pkgPath": "mangas.js"
     },
     {
@@ -44,7 +44,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.2",
+        "version": "0.0.3",
         "pkgPath": "mangas.js"
     },
     {
@@ -56,7 +56,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.2",
+        "version": "0.0.3",
         "pkgPath": "mangas.js"
     },
     {
@@ -68,7 +68,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.2",
+        "version": "0.0.3",
         "pkgPath": "mangas.js"
     },
     {
@@ -80,7 +80,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.2",
+        "version": "0.0.3",
         "pkgPath": "mangas.js"
     },
     {
@@ -92,7 +92,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": true,
-        "version": "0.0.2",
+        "version": "0.0.3",
         "pkgPath": "mangas.js"
     }
 ];
@@ -116,7 +116,7 @@ class DefaultExtension extends MProvider {
         if (name === "Olympus Scanlation") return "olympus";
         if (name === "InManga") return "inmanga";
         if (name === "Hitomi") return "hitomi";
-        return "madara"; // VisorManga, Plot Twist No Fansub, Shadow Manga
+        return "madara";
     }
 
     // ==========================================
@@ -157,9 +157,10 @@ class DefaultExtension extends MProvider {
         }
 
         if (engine === "olympus") {
+            const olympusApi = "https://dashboard.olympusbiblioteca.com/api";
             const url = query
-                ? `${this.source.apiUrl}/search?name=${encodeURIComponent(query)}&page=${page}`
-                : `${this.source.apiUrl}/series?page=${page}&direction=desc&type=comic`;
+                ? `${olympusApi}/search?name=${encodeURIComponent(query)}&page=${page}`
+                : `${olympusApi}/series?page=${page}&direction=desc&type=comic`;
             const res = await this.client.get(url, this.getHeaders(url));
             const json = JSON.parse(res.body);
             const items = json.data?.series?.data || json.data || [];
@@ -194,12 +195,13 @@ class DefaultExtension extends MProvider {
         }
 
         if (engine === "hitomi") {
+            const ltnUrl = "https://ltn.hitomi.la";
             const perPage = 25;
             const start = (page - 1) * perPage;
             const end = start + perPage - 1;
             const nozomiUrl = query
-                ? `${this.source.apiUrl}/tag/${encodeURIComponent(query.toLowerCase().replace(/\s+/g, "_"))}-all.nozomi`
-                : `${this.source.apiUrl}/index-spanish.nozomi`;
+                ? `${ltnUrl}/tag/${encodeURIComponent(query.toLowerCase().trim().replace(/\s+/g, "_"))}-all.nozomi`
+                : `${ltnUrl}/index-spanish.nozomi`;
 
             const headers = {
                 ...this.getHeaders(nozomiUrl),
@@ -214,15 +216,23 @@ class DefaultExtension extends MProvider {
             }
 
             for (const id of ids) {
-                const blockUrl = `${this.source.apiUrl}/galleryblock/${id}.html`;
+                const blockUrl = `${ltnUrl}/galleryblock/${id}.html`;
                 const bRes = await this.client.get(blockUrl, this.getHeaders(blockUrl));
                 const bDoc = new Document(bRes.body);
                 const a = bDoc.selectFirst("h1.lillie a");
                 const title = a?.text?.trim();
-                const link = a?.attr("href");
-                const img = bDoc.selectFirst("img")?.attr("data-src") || bDoc.selectFirst("img")?.attr("src");
-                const imageUrl = img?.startsWith("//") ? `https:${img}` : img;
-                if (title && link) list.push({ name: title, imageUrl, link });
+                const rawLink = a?.attr("href") || "";
+                const link = rawLink.startsWith("http") ? rawLink : `https://hitomi.la${rawLink}`;
+
+                const sourceEl = bDoc.selectFirst("picture source");
+                const imgEl = bDoc.selectFirst("img");
+                let rawImg = sourceEl?.attr("srcset")?.split(" ")[0] || imgEl?.attr("data-src") || imgEl?.attr("src") || "";
+                if (rawImg.startsWith("//")) rawImg = `https:${rawImg}`;
+                else if (rawImg.startsWith("/")) rawImg = `https://tn.hitomi.la${rawImg}`;
+
+                if (title && rawLink) {
+                    list.push({ name: title, imageUrl: rawImg, link });
+                }
             }
             return { list, hasNextPage: ids.length === perPage };
         }
@@ -252,6 +262,67 @@ class DefaultExtension extends MProvider {
         const engine = this.getEngine();
         const base = this.source.baseUrl;
         const fullUrl = url.startsWith("http") ? url : `${base}${url}`;
+
+        if (engine === "olympus") {
+            const olympusApi = "https://dashboard.olympusbiblioteca.com/api";
+            const slug = fullUrl.split("comic-")[1]?.split("/")[0];
+            const apiSeries = `${olympusApi}/series/${slug}`;
+            const sRes = await this.client.get(apiSeries, this.getHeaders(apiSeries));
+            const sData = JSON.parse(sRes.body).data;
+
+            const chRes = await this.client.get(`${apiSeries}/chapters?page=1&direction=desc`, this.getHeaders(apiSeries));
+            const chData = JSON.parse(chRes.body).data?.data || [];
+
+            const chapters = chData.map(c => ({
+                name: `Capítulo ${c.name}`,
+                url: `/capitulo/${c.id}/comic-${slug}`,
+                dateUpload: String(Date.parse(c.published_at) || Date.now()),
+                scanlator: "Olympus"
+            }));
+
+            return {
+                name: sData.name,
+                imageUrl: sData.cover,
+                description: sData.summary || "",
+                author: "",
+                status: 0,
+                genre: (sData.genres || []).map(g => g.name),
+                chapters
+            };
+        }
+
+        if (engine === "hitomi") {
+            const ltnUrl = "https://ltn.hitomi.la";
+            const idMatch = fullUrl.match(/(\d+)\.html/);
+            const id = idMatch ? idMatch[1] : fullUrl.split("-").pop().replace(".html", "");
+            const infoUrl = `${ltnUrl}/galleries/${id}.js`;
+            const iRes = await this.client.get(infoUrl, this.getHeaders(infoUrl));
+            const jsonStr = iRes.body.replace(/^var\s+galleryinfo\s*=\s*/, "").replace(/;?\s*$/, "");
+            const info = JSON.parse(jsonStr);
+
+            const hash = info.files[0].hash;
+            const sub = hash.slice(-1);
+            const dir = hash.slice(-3, -1);
+            const imageUrl = `https://tn.hitomi.la/webpbigtn/${sub}/${dir}/${hash}.webp`;
+            const genre = (info.tags || []).map(t => t.tag);
+            const author = (info.artists || []).map(a => a.artist).join(", ");
+
+            return {
+                name: info.title,
+                imageUrl,
+                description: `Tipo: ${info.type || "doujinshi"} | Idioma: ${info.language || "N/A"} | Páginas: ${info.files.length}`,
+                author,
+                status: 1,
+                genre,
+                chapters: [{
+                    name: `Galería completa (${info.files.length} págs.)`,
+                    url: `https://hitomi.la/reader/${id}.html`,
+                    dateUpload: String(Date.parse(info.date) || Date.now()),
+                    scanlator: ""
+                }]
+            };
+        }
+
         const res = await this.client.get(fullUrl, this.getHeaders(fullUrl));
         const doc = new Document(res.body);
 
@@ -279,33 +350,6 @@ class DefaultExtension extends MProvider {
             return { name, imageUrl, description, author: "", status: 0, genre, chapters };
         }
 
-        if (engine === "olympus") {
-            const slug = fullUrl.split("comic-")[1]?.split("/")[0];
-            const apiSeries = `${this.source.apiUrl}/series/${slug}`;
-            const sRes = await this.client.get(apiSeries, this.getHeaders(apiSeries));
-            const sData = JSON.parse(sRes.body).data;
-
-            const chRes = await this.client.get(`${apiSeries}/chapters?page=1&direction=desc`, this.getHeaders(apiSeries));
-            const chData = JSON.parse(chRes.body).data?.data || [];
-
-            const chapters = chData.map(c => ({
-                name: `Capítulo ${c.name}`,
-                url: `/capitulo/${c.id}/comic-${slug}`,
-                dateUpload: String(Date.parse(c.published_at) || Date.now()),
-                scanlator: "Olympus"
-            }));
-
-            return {
-                name: sData.name,
-                imageUrl: sData.cover,
-                description: sData.summary || "",
-                author: "",
-                status: 0,
-                genre: (sData.genres || []).map(g => g.name),
-                chapters
-            };
-        }
-
         if (engine === "inmanga") {
             const name = doc.selectFirst("h1")?.text?.trim();
             const imageUrl = doc.selectFirst("div.thumbnail img")?.attr("src");
@@ -320,37 +364,6 @@ class DefaultExtension extends MProvider {
                 scanlator: "InManga"
             }));
             return { name, imageUrl, description, author: "", status: 0, genre: [], chapters };
-        }
-
-        if (engine === "hitomi") {
-            const idMatch = fullUrl.match(/(\d+)\.html/);
-            const id = idMatch ? idMatch[1] : fullUrl.split("-").pop().replace(".html", "");
-            const infoUrl = `${this.source.apiUrl}/galleries/${id}.js`;
-            const iRes = await this.client.get(infoUrl, this.getHeaders(infoUrl));
-            const jsonStr = iRes.body.replace(/^var\s+galleryinfo\s*=\s*/, "").replace(/;?\s*$/, "");
-            const info = JSON.parse(jsonStr);
-
-            const hash = info.files[0].hash;
-            const sub = hash.slice(-1);
-            const dir = hash.slice(-3, -1);
-            const imageUrl = `https://tn.hitomi.la/webpbigtn/${sub}/${dir}/${hash}.webp`;
-            const genre = (info.tags || []).map(t => t.tag);
-            const author = (info.artists || []).map(a => a.artist).join(", ");
-
-            return {
-                name: info.title,
-                imageUrl,
-                description: `Tipo: ${info.type || "doujinshi"} | Idioma: ${info.language || "N/A"} | Páginas: ${info.files.length}`,
-                author,
-                status: 1,
-                genre,
-                chapters: [{
-                    name: `Galería completa (${info.files.length} págs.)`,
-                    url: `/reader/${id}.html`,
-                    dateUpload: String(Date.parse(info.date) || Date.now()),
-                    scanlator: ""
-                }]
-            };
         }
 
         // Motor Madara
@@ -405,9 +418,10 @@ class DefaultExtension extends MProvider {
         }
 
         if (engine === "olympus") {
+            const olympusApi = "https://dashboard.olympusbiblioteca.com/api";
             const capId = fullUrl.split("/capitulo/")[1]?.split("/")[0];
             const slug = fullUrl.split("comic-")[1];
-            const apiUrl = `${this.source.apiUrl}/series/${slug}/chapters/${capId}?type=comic`;
+            const apiUrl = `${olympusApi}/series/${slug}/chapters/${capId}?type=comic`;
             const res = await this.client.get(apiUrl, this.getHeaders(apiUrl));
             const json = JSON.parse(res.body);
             return json.data?.chapter?.pages || [];
@@ -429,8 +443,9 @@ class DefaultExtension extends MProvider {
         }
 
         if (engine === "hitomi") {
+            const ltnUrl = "https://ltn.hitomi.la";
             const id = fullUrl.match(/(\d+)\.html/)[1];
-            const ggRes = await this.client.get(`${this.source.apiUrl}/gg.js`, this.getHeaders(fullUrl));
+            const ggRes = await this.client.get(`${ltnUrl}/gg.js`, this.getHeaders(fullUrl));
             const ggBody = ggRes.body;
 
             const bMatch = ggBody.match(/b:\s*'(\d+\/)'/);
@@ -445,7 +460,7 @@ class DefaultExtension extends MProvider {
             const oAltMatch = ggBody.match(/o\s*=\s*(\d);\s*break;/);
             const altO = oAltMatch ? parseInt(oAltMatch[1], 10) : (defaultO === 0 ? 1 : 0);
 
-            const infoRes = await this.client.get(`${this.source.apiUrl}/galleries/${id}.js`, this.getHeaders(fullUrl));
+            const infoRes = await this.client.get(`${ltnUrl}/galleries/${id}.js`, this.getHeaders(fullUrl));
             const info = JSON.parse(infoRes.body.replace(/^var\s+galleryinfo\s*=\s*/, "").replace(/;?\s*$/, ""));
 
             return info.files.map(file => {
