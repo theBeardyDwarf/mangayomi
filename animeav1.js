@@ -5,12 +5,12 @@ const mangayomiSources = [{
     "apiUrl": "",
     "iconUrl": "https://animeav1.com/favicon.ico",
     "typeSource": "single",
-    "itemType": 1, // 0 = Manga, 1 = Anime, 2 = Novela
+    "itemType": 1,
     "isNsfw": false,
-    "version": "0.0.1",
+    "version": "0.0.2",
     "dateFormat": "",
     "dateFormatLocale": "",
-    "pkgPath": "anime/src/es/animeav1.js"
+    "pkgPath": "animeav1.js"
 }];
 
 class DefaultExtension extends MProvider {
@@ -27,45 +27,43 @@ class DefaultExtension extends MProvider {
     }
 
     async getPopular(page) {
-        // Ajusta la ruta según la URL real de catálogo/populares de animeav1
         const html = await this.request(`${this.source.baseUrl}/catalogo?order=popular&page=${page}`);
         return this.parseAnimeList(html);
     }
 
     async getLatestUpdates(page) {
-        const html = await this.request(`${this.source.baseUrl}/catalogo?order=latest&page=${page}`);
+        const html = await this.request(`${this.source.baseUrl}/catalogo?order=latest_released&page=${page}`);
         return this.parseAnimeList(html);
     }
 
     async search(query, page, filters) {
-        const html = await this.request(`${this.source.baseUrl}/catalogo?search=${encodeURIComponent(query)}&page=${page}`);
-        return this.parseAnimeList(html);
+        if (query && query.trim() !== "") {
+            const html = await this.request(`${this.source.baseUrl}/catalogo?search=${encodeURIComponent(query)}&page=${page}`);
+            return this.parseAnimeList(html);
+        }
+        return this.getPopular(page);
     }
 
     parseAnimeList(html) {
         const doc = new Document(html);
         const list = [];
-        // TODO: Reemplaza 'article.anime-card' con el selector real de las tarjetas
-        const items = doc.select("article.anime-card");
+        const items = doc.select('article[class*="group/item"]');
 
         for (const item of items) {
             const linkEl = item.selectFirst("a");
-            const imgEl = item.selectFirst("img");
             if (!linkEl) continue;
 
-            const link = linkEl.attr("href");
-            const name = linkEl.attr("title") || item.selectFirst("h3")?.text?.trim() || "";
-            const imageUrl = imgEl ? (imgEl.attr("data-src") || imgEl.attr("src")) : "";
+            const href = linkEl.attr("href");
+            const link = href.startsWith("http") ? href : `${this.source.baseUrl}${href}`;
+            const name = item.selectFirst("header h3")?.text?.trim() || "";
+            const imgEl = item.selectFirst(".bg-current img");
+            const rawImg = imgEl ? imgEl.attr("src") : "";
+            const imageUrl = rawImg.startsWith("http") ? rawImg : `${this.source.baseUrl}${rawImg}`;
 
-            list.push({
-                name: name,
-                imageUrl: imageUrl.startsWith("http") ? imageUrl : `${this.source.baseUrl}${imageUrl}`,
-                link: link.startsWith("http") ? link : `${this.source.baseUrl}${link}`
-            });
+            list.push({ name, imageUrl, link });
         }
 
-        // Verifica si existe botón de página siguiente
-        const hasNextPage = doc.selectFirst("a[rel='next'], .pagination .next") !== null;
+        const hasNextPage = doc.selectFirst('.pointer-events-none:not([class*="max-sm:hidden"]) ~ a') !== null;
         return { list, hasNextPage };
     }
 
@@ -73,28 +71,50 @@ class DefaultExtension extends MProvider {
         const html = await this.request(url);
         const doc = new Document(html);
 
-        // TODO: Ajusta selectores según el HTML de la ficha del anime
-        const name = doc.selectFirst("h1")?.text?.trim() || "";
-        const description = doc.selectFirst(".synopsis, p.description")?.text?.trim() || "";
-        const imageUrl = doc.selectFirst(".poster img")?.attr("src") || "";
-        const statusText = doc.selectFirst(".status")?.text?.toLowerCase() || "";
-        
-        // Estados en Mangayomi: 0 = En emisión, 1 = Finalizado, 5 = Desconocido
-        const status = statusText.includes("emisión") ? 0 : statusText.includes("finalizado") ? 1 : 5;
+        const name = doc.selectFirst("h1.line-clamp-2")?.text?.trim() || "";
+        const description = doc.selectFirst(".entry > p")?.text?.trim() || "";
+        const rawImg = doc.selectFirst("img.object-cover")?.attr("src") || "";
+        const imageUrl = rawImg.startsWith("http") ? rawImg : `${this.source.baseUrl}${rawImg}`;
 
         const genre = [];
-        for (const g of doc.select(".genres a")) {
+        for (const g of doc.select("header > .items-center > a")) {
             genre.push(g.text.trim());
         }
 
-        const chapters = [];
-        // TODO: Extrae los episodios (si vienen en HTML o parseando un <script> JSON)
-        for (const ep of doc.select(".episodes-list a")) {
-            chapters.push({
-                name: ep.text.trim(),
-                url: ep.attr("href").startsWith("http") ? ep.attr("href") : `${this.source.baseUrl}${ep.attr("href")}`
-            });
+        let status = 5; // Desconocido
+        for (const s of doc.select("header > .items-center.text-sm span")) {
+            const txt = s.text;
+            if (txt.includes("Finalizado")) status = 1;
+            else if (txt.includes("En emisión")) status = 0;
         }
+
+        // Extraer episodios del <script> de SvelteKit (node_ids -> episodes:[{id:..., number:...}])
+        const chapters = [];
+        const cleanBaseUrl = url.split("?")[0].split("#")[0];
+        let scriptData = "";
+        for (const sc of doc.select("script")) {
+            const content = sc.data || sc.text || "";
+            if (content.includes("node_ids")) {
+                scriptData = content;
+                break;
+            }
+        }
+
+        const episodesMatch = scriptData.match(/episodes\s*:\s*\[([^\]]*)\]/);
+        if (episodesMatch && episodesMatch[1]) {
+            const epRegex = /\{\s*id\s*:\s*[0-9.]+\s*,\s*number\s*:\s*([0-9.]+)\s*\}/g;
+            let m;
+            while ((m = epRegex.exec(episodesMatch[1])) !== null) {
+                const epNum = m[1];
+                chapters.push({
+                    name: `Episodio ${epNum}`,
+                    url: `${cleanBaseUrl}/${epNum}`
+                });
+            }
+        }
+
+        // Mangayomi espera los episodios del más reciente al primero
+        chapters.reverse();
 
         return {
             name,
@@ -102,21 +122,89 @@ class DefaultExtension extends MProvider {
             description,
             status,
             genre,
-            chapters // Mangayomi espera los episodios en orden descendente (del más nuevo al 1)
+            chapters
         };
     }
 
     async getVideoList(url) {
         const html = await this.request(url);
+        const doc = new Document(html);
         const videos = [];
 
-        // Ejemplo de cómo usar los extractores nativos de Mangayomi una vez tengas la URL del embed:
-        // const streamwishVideos = await streamWishExtractor(embedUrl, "StreamWish");
-        // videos.push(...streamwishVideos);
-        //
-        // Otros extractores globales disponibles en el entorno JS de Mangayomi:
-        // filemoonExtractor(url, ""), mp4UploadExtractor(url, ""), doodExtractor(url, ""),
-        // voeExtractor(url, ""), okruExtractor(url), yourUploadExtractor(url, ""), mixDropExtractor(url, "")
+        let scriptData = "";
+        for (const sc of doc.select("script")) {
+            const content = sc.data || sc.text || "";
+            if (content.includes("node_ids")) {
+                scriptData = content;
+                break;
+            }
+        }
+        if (!scriptData) return videos;
+
+        const embedsPart = (scriptData.split("embeds:")[1] || "").split("downloads:")[0] || "";
+        const downloadsPart = scriptData.split("downloads:")[1] || "";
+
+        const extractServers = (block, lang) => {
+            const results = [];
+            const langRegex = new RegExp(`${lang}\\s*:\\s*\\[([^\\]]*)\\]`);
+            const langMatch = block.match(langRegex);
+            if (!langMatch || !langMatch[1]) return results;
+
+            const serverRegex = /\{\s*server\s*:\s*"([^"]*)"\s*,\s*url\s*:\s*"([^"]*)"\s*\}/g;
+            let m;
+            while ((m = serverRegex.exec(langMatch[1])) !== null) {
+                let serverUrl = m[2].replace(/\\u002F/g, "/").replace(/\\\//g, "/");
+                if (!serverUrl.includes("mega.nz") && !serverUrl.includes("mega.co.nz")) {
+                    serverUrl = serverUrl.split("?embed")[0];
+                }
+                results.push({ server: m[1], url: serverUrl, lang });
+            }
+            return results;
+        };
+
+        const rawServers = [
+            ...extractServers(embedsPart, "SUB"),
+            ...extractServers(embedsPart, "DUB"),
+            ...extractServers(downloadsPart, "SUB"),
+            ...extractServers(downloadsPart, "DUB")
+        ];
+
+        const seen = new Set();
+        for (const item of rawServers) {
+            const key = `${item.url}|${item.lang}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+
+            const u = item.url.toLowerCase();
+            const prefix = `[${item.lang}]`;
+
+            try {
+                if (u.includes("streamwish") || u.includes("wishembed") || u.includes("strwish") || u.includes("swdyu") || u.includes("iplayerhls") || u.includes("streamgg") || u.includes("swhoi") || u.includes("kswplayer")) {
+                    const extracted = await streamWishExtractor(item.url, `${prefix} StreamWish`);
+                    videos.push(...extracted);
+                } else if (u.includes("voe") || u.includes("tubelessceliolymph") || u.includes("simpulumlamerop") || u.includes("urochsunloath") || u.includes("nathanfromsubject") || u.includes("metagnathtuggers") || u.includes("donaldlineelse")) {
+                    const extracted = await voeExtractor(item.url, `${prefix} Voe`);
+                    videos.push(...extracted);
+                } else if (u.includes("filelions") || u.includes("fviplions") || u.includes("vidhide") || u.includes("streamhide") || u.includes("guccihide") || u.includes("smoothpre") || u.includes("dhtpre") || u.includes("peytonepre") || u.includes("earnvids") || u.includes("ryderjet")) {
+                    const extracted = await filemoonExtractor(item.url, `${prefix} FileLions/VidHide`);
+                    videos.push(...extracted);
+                } else if (u.includes("dood") || u.includes("ds2play") || u.includes("ds2video") || u.includes("d000d") || u.includes("d0000d")) {
+                    const extracted = await doodExtractor(item.url, `${prefix} DoodStream`);
+                    videos.push(...extracted);
+                } else if (u.includes("streamtape") || u.includes("strtape") || u.includes("shavetape")) {
+                    const extracted = await streamTapeExtractor(item.url, `${prefix} StreamTape`);
+                    videos.push(...extracted);
+                } else if (u.includes("mp4upload")) {
+                    const extracted = await mp4UploadExtractor(item.url, `${prefix} Mp4Upload`);
+                    videos.push(...extracted);
+                } else if (u.includes("yourupload")) {
+                    const extracted = await yourUploadExtractor(item.url, `${prefix} YourUpload`);
+                    videos.push(...extracted);
+                }
+            } catch (e) {
+                // Si un servidor falla o cayó, continúa con el siguiente sin romper la lista
+            }
+        }
 
         return videos;
     }
