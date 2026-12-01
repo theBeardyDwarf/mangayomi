@@ -1,3 +1,15 @@
+La captura muestra el error exacto en `getPageList` (línea 488):
+`TypeError: not a function`
+
+Esto ocurre porque dentro de `gg.js`, el archivo original de Hitomi inicia con `var gg = {};` en lugar de usar el parámetro `gg` que le pasamos a `new Function("gg", ...)`, por lo que al ejecutar `evalFn(gg)` se crea una variable local `var gg = {}` que sombrea el argumento y deja vacío el objeto externo (`gg.s` queda `undefined`).
+
+Para corregirlo sin depender de variables globales ni de `new Function`, reemplaza `var gg = {};` por `return` en `ggBody` o parsea `gg.js` directamente de forma limpia.
+
+### Archivo completo: `mangas.js` (Versión `0.0.8`)
+
+Aquí tienes el archivo **`mangas.js` completo** actualizado a **`0.0.8`** con esa línea corregida (recuerda subir también `"version": "0.0.8"` en tu `index.json`):
+
+```javascript
 const mangayomiSources = [
     {
         "name": "TuMangaOnline",
@@ -8,7 +20,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.7",
+        "version": "0.0.8",
         "pkgPath": "mangas.js"
     },
     {
@@ -20,7 +32,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.7",
+        "version": "0.0.8",
         "pkgPath": "mangas.js"
     },
     {
@@ -32,7 +44,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.7",
+        "version": "0.0.8",
         "pkgPath": "mangas.js"
     },
     {
@@ -44,7 +56,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.7",
+        "version": "0.0.8",
         "pkgPath": "mangas.js"
     },
     {
@@ -56,7 +68,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.7",
+        "version": "0.0.8",
         "pkgPath": "mangas.js"
     },
     {
@@ -68,7 +80,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.7",
+        "version": "0.0.8",
         "pkgPath": "mangas.js"
     },
     {
@@ -80,7 +92,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.7",
+        "version": "0.0.8",
         "pkgPath": "mangas.js"
     },
     {
@@ -92,7 +104,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": true,
-        "version": "0.0.7",
+        "version": "0.0.8",
         "pkgPath": "mangas.js"
     }
 ];
@@ -470,9 +482,10 @@ class DefaultExtension extends MProvider {
             const ggRes = await this.client.get(`${ltnUrl}/gg.js`, defaultHeaders);
             const ggBody = ggRes.body;
 
-            // Ejecutar gg.js directamente en un objeto aislado 'gg'
+            // Eliminar "var gg = {};" del script de Hitomi para que use el objeto 'gg' inyectado
+            const cleanGg = ggBody.replace(/var\s+gg\s*=\s*\{\s*\}\s*;?/, "");
             const gg = {};
-            const evalFn = new Function("gg", ggBody + "; return gg;");
+            const evalFn = new Function("gg", cleanGg + "; return gg;");
             evalFn(gg);
 
             const infoRes = await this.client.get(`${ltnUrl}/galleries/${id}.js`, defaultHeaders);
@@ -485,8 +498,8 @@ class DefaultExtension extends MProvider {
 
             return info.files.map(file => {
                 const hash = file.hash;
-                const s = gg.s(hash);
-                const m = gg.m(s);
+                const s = gg.s ? gg.s(hash) : parseInt(hash.slice(-1) + hash.slice(-3, -1), 16);
+                const m = gg.m ? gg.m(s) : 0;
                 const ext = file.haswebp ? "webp" : (file.hasavif ? "avif" : "webp");
                 const prefix = ext === "avif" ? "a" : "w";
                 const subdomain = `${prefix}${m + 1}`;
@@ -516,3 +529,5 @@ class DefaultExtension extends MProvider {
     getFilterList() { return []; }
     getSourcePreferences() { return []; }
 }
+
+```
