@@ -8,7 +8,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.4",
+        "version": "0.0.5",
         "pkgPath": "mangas.js"
     },
     {
@@ -20,7 +20,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.4",
+        "version": "0.0.5",
         "pkgPath": "mangas.js"
     },
     {
@@ -32,7 +32,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.4",
+        "version": "0.0.5",
         "pkgPath": "mangas.js"
     },
     {
@@ -44,7 +44,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.4",
+        "version": "0.0.5",
         "pkgPath": "mangas.js"
     },
     {
@@ -56,7 +56,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.4",
+        "version": "0.0.5",
         "pkgPath": "mangas.js"
     },
     {
@@ -68,7 +68,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.4",
+        "version": "0.0.5",
         "pkgPath": "mangas.js"
     },
     {
@@ -80,7 +80,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.4",
+        "version": "0.0.5",
         "pkgPath": "mangas.js"
     },
     {
@@ -92,7 +92,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": true,
-        "version": "0.0.4",
+        "version": "0.0.5",
         "pkgPath": "mangas.js"
     }
 ];
@@ -208,18 +208,28 @@ class DefaultExtension extends MProvider {
                 "Range": `bytes=${start * 4}-${(end * 4) + 3}`
             };
             const res = await this.client.get(nozomiUrl, headers);
-            const raw = res.bodyBytes || [];
+
+            // Extraer bytes de forma segura en QuickJS (bodyBytes o fallback a body string)
+            let bytes = [];
+            if (res.bodyBytes && res.bodyBytes.length > 0) {
+                bytes = res.bodyBytes;
+            } else if (res.body && res.body.length > 0) {
+                for (let k = 0; k < res.body.length; k++) {
+                    bytes.push(res.body.charCodeAt(k) & 0xFF);
+                }
+            }
+
             const ids = [];
-            for (let i = 0; i + 3 < raw.length; i += 4) {
-                const id = ((raw[i] << 24) | (raw[i + 1] << 16) | (raw[i + 2] << 8) | raw[i + 3]) >>> 0;
-                ids.push(id);
+            for (let i = 0; i + 3 < bytes.length; i += 4) {
+                const id = ((bytes[i] << 24) | (bytes[i + 1] << 16) | (bytes[i + 2] << 8) | bytes[i + 3]) >>> 0;
+                if (id > 0) ids.push(id);
             }
 
             for (const id of ids) {
                 const blockUrl = `${ltnUrl}/galleryblock/${id}.html`;
                 const bRes = await this.client.get(blockUrl, this.getHeaders(blockUrl));
                 const bDoc = new Document(bRes.body);
-                const a = bDoc.selectFirst("h1.lillie a");
+                const a = bDoc.selectFirst("h1.lillie a, h1 a");
                 const title = a?.text?.trim();
                 const rawLink = a?.attr("href") || "";
                 const link = rawLink.startsWith("http") ? rawLink : `https://hitomi.la${rawLink}`;
