@@ -146,7 +146,7 @@
     "isNsfw": true,
     "hasCloudflare": false,
     "sourceCodeUrl": "https://raw.githubusercontent.com/theBeardyDwarf/mangayomi/refs/heads/main/mangas.js",
-    "version": "0.1.0", 
+    "version": "0.1.2", 
     "isManga": true,
     "itemType": 0,
     "sourceCodeLanguage": 1
