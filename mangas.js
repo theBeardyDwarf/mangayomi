@@ -8,7 +8,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.1",
+        "version": "0.0.2",
         "pkgPath": "mangas.js"
     },
     {
@@ -20,7 +20,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.1",
+        "version": "0.0.2",
         "pkgPath": "mangas.js"
     },
     {
@@ -32,7 +32,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.1",
+        "version": "0.0.2",
         "pkgPath": "mangas.js"
     },
     {
@@ -44,7 +44,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.1",
+        "version": "0.0.2",
         "pkgPath": "mangas.js"
     },
     {
@@ -56,7 +56,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.1",
+        "version": "0.0.2",
         "pkgPath": "mangas.js"
     },
     {
@@ -68,7 +68,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.1",
+        "version": "0.0.2",
         "pkgPath": "mangas.js"
     },
     {
@@ -80,7 +80,19 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.1",
+        "version": "0.0.2",
+        "pkgPath": "mangas.js"
+    },
+    {
+        "name": "Hitomi",
+        "lang": "all",
+        "baseUrl": "https://hitomi.la",
+        "apiUrl": "https://ltn.hitomi.la",
+        "iconUrl": "https://hitomi.la/favicon-32x32.png",
+        "typeSource": "multi",
+        "itemType": 0,
+        "isNsfw": true,
+        "version": "0.0.2",
         "pkgPath": "mangas.js"
     }
 ];
@@ -98,17 +110,17 @@ class DefaultExtension extends MProvider {
         };
     }
 
-    // Identificador del motor según la fuente seleccionada
     getEngine() {
         const name = this.source.name;
         if (name === "TuMangaOnline" || name === "LectorManga") return "tmo";
         if (name === "Olympus Scanlation") return "olympus";
         if (name === "InManga") return "inmanga";
-        return "madara"; // VisorManga, Plot Twist, Shadow Manga
+        if (name === "Hitomi") return "hitomi";
+        return "madara"; // VisorManga, Plot Twist No Fansub, Shadow Manga
     }
 
     // ==========================================
-    // 1. POPULARES Y BÚSQUEDA
+    // 1. POPULARES, ÚLTIMOS Y BÚSQUEDA
     // ==========================================
     async getPopular(page) {
         return await this.fetchDirectory("", page, "popular");
@@ -164,7 +176,7 @@ class DefaultExtension extends MProvider {
 
         if (engine === "inmanga") {
             const skip = (page - 1) * 10;
-            const sort = mode === "latest" ? 2 : 1; // 1: Vistos, 2: Recientes
+            const sort = mode === "latest" ? 2 : 1;
             const url = `${base}/manga/getMangasConsultResult`;
             const body = `filter%5Bgeneres%5D%5B%5D=-1&filter%5BqueryString%5D=${encodeURIComponent(query)}&filter%5Bskip%5D=${skip}&filter%5Btake%5D=10&filter%5Bsortby%5D=${sort}`;
             const headers = { ...this.getHeaders(url), "Content-Type": "application/x-www-form-urlencoded" };
@@ -179,6 +191,40 @@ class DefaultExtension extends MProvider {
                 if (title && link) list.push({ name: title, imageUrl, link });
             }
             return { list, hasNextPage: list.length >= 10 };
+        }
+
+        if (engine === "hitomi") {
+            const perPage = 25;
+            const start = (page - 1) * perPage;
+            const end = start + perPage - 1;
+            const nozomiUrl = query
+                ? `${this.source.apiUrl}/tag/${encodeURIComponent(query.toLowerCase().replace(/\s+/g, "_"))}-all.nozomi`
+                : `${this.source.apiUrl}/index-spanish.nozomi`;
+
+            const headers = {
+                ...this.getHeaders(nozomiUrl),
+                "Range": `bytes=${start * 4}-${(end * 4) + 3}`
+            };
+            const res = await this.client.get(nozomiUrl, headers);
+            const raw = res.bodyBytes || [];
+            const ids = [];
+            for (let i = 0; i + 3 < raw.length; i += 4) {
+                const id = ((raw[i] << 24) | (raw[i + 1] << 16) | (raw[i + 2] << 8) | raw[i + 3]) >>> 0;
+                ids.push(id);
+            }
+
+            for (const id of ids) {
+                const blockUrl = `${this.source.apiUrl}/galleryblock/${id}.html`;
+                const bRes = await this.client.get(blockUrl, this.getHeaders(blockUrl));
+                const bDoc = new Document(bRes.body);
+                const a = bDoc.selectFirst("h1.lillie a");
+                const title = a?.text?.trim();
+                const link = a?.attr("href");
+                const img = bDoc.selectFirst("img")?.attr("data-src") || bDoc.selectFirst("img")?.attr("src");
+                const imageUrl = img?.startsWith("//") ? `https:${img}` : img;
+                if (title && link) list.push({ name: title, imageUrl, link });
+            }
+            return { list, hasNextPage: ids.length === perPage };
         }
 
         // Motor Madara (VisorManga, Plot Twist No Fansub, Shadow Manga)
@@ -276,6 +322,37 @@ class DefaultExtension extends MProvider {
             return { name, imageUrl, description, author: "", status: 0, genre: [], chapters };
         }
 
+        if (engine === "hitomi") {
+            const idMatch = fullUrl.match(/(\d+)\.html/);
+            const id = idMatch ? idMatch[1] : fullUrl.split("-").pop().replace(".html", "");
+            const infoUrl = `${this.source.apiUrl}/galleries/${id}.js`;
+            const iRes = await this.client.get(infoUrl, this.getHeaders(infoUrl));
+            const jsonStr = iRes.body.replace(/^var\s+galleryinfo\s*=\s*/, "").replace(/;?\s*$/, "");
+            const info = JSON.parse(jsonStr);
+
+            const hash = info.files[0].hash;
+            const sub = hash.slice(-1);
+            const dir = hash.slice(-3, -1);
+            const imageUrl = `https://tn.hitomi.la/webpbigtn/${sub}/${dir}/${hash}.webp`;
+            const genre = (info.tags || []).map(t => t.tag);
+            const author = (info.artists || []).map(a => a.artist).join(", ");
+
+            return {
+                name: info.title,
+                imageUrl,
+                description: `Tipo: ${info.type || "doujinshi"} | Idioma: ${info.language || "N/A"} | Páginas: ${info.files.length}`,
+                author,
+                status: 1,
+                genre,
+                chapters: [{
+                    name: `Galería completa (${info.files.length} págs.)`,
+                    url: `/reader/${id}.html`,
+                    dateUpload: String(Date.parse(info.date) || Date.now()),
+                    scanlator: ""
+                }]
+            };
+        }
+
         // Motor Madara
         const name = doc.selectFirst("div.post-title h1")?.text?.trim();
         const imgEl = doc.selectFirst("div.summary_image img");
@@ -308,7 +385,6 @@ class DefaultExtension extends MProvider {
         const fullUrl = url.startsWith("http") ? url : `${base}${url}`;
 
         if (engine === "tmo") {
-            // Seguir redirección a modo cascada
             const res1 = await this.client.get(fullUrl, this.getHeaders(fullUrl));
             let cascadeUrl = fullUrl.replace("/paginated", "/cascade");
             if (!cascadeUrl.includes("/cascade")) {
@@ -350,6 +426,35 @@ class DefaultExtension extends MProvider {
                 }
             }
             return pages;
+        }
+
+        if (engine === "hitomi") {
+            const id = fullUrl.match(/(\d+)\.html/)[1];
+            const ggRes = await this.client.get(`${this.source.apiUrl}/gg.js`, this.getHeaders(fullUrl));
+            const ggBody = ggRes.body;
+
+            const bMatch = ggBody.match(/b:\s*'(\d+\/)'/);
+            const bVal = bMatch ? bMatch[1] : "";
+            const oMatch = ggBody.match(/var\s+o\s*=\s*(\d)/);
+            let defaultO = oMatch ? parseInt(oMatch[1], 10) : 0;
+
+            const cases = new Set();
+            for (const m of ggBody.matchAll(/case\s+(\d+):/g)) {
+                cases.add(parseInt(m[1], 10));
+            }
+            const oAltMatch = ggBody.match(/o\s*=\s*(\d);\s*break;/);
+            const altO = oAltMatch ? parseInt(oAltMatch[1], 10) : (defaultO === 0 ? 1 : 0);
+
+            const infoRes = await this.client.get(`${this.source.apiUrl}/galleries/${id}.js`, this.getHeaders(fullUrl));
+            const info = JSON.parse(infoRes.body.replace(/^var\s+galleryinfo\s*=\s*/, "").replace(/;?\s*$/, ""));
+
+            return info.files.map(file => {
+                const hash = file.hash;
+                const s = parseInt(hash.slice(-1) + hash.slice(-3, -1), 16);
+                const oVal = cases.has(s) ? altO : defaultO;
+                const subdomain = String.fromCharCode(97 + oVal) + "a";
+                return `https://${subdomain}.hitomi.la/webp/${bVal}${s}/${hash}.webp`;
+            });
         }
 
         // Motor Madara
