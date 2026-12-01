@@ -8,7 +8,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.5",
+        "version": "0.0.6",
         "pkgPath": "mangas.js"
     },
     {
@@ -20,7 +20,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.5",
+        "version": "0.0.6",
         "pkgPath": "mangas.js"
     },
     {
@@ -32,7 +32,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.5",
+        "version": "0.0.6",
         "pkgPath": "mangas.js"
     },
     {
@@ -44,7 +44,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.5",
+        "version": "0.0.6",
         "pkgPath": "mangas.js"
     },
     {
@@ -56,7 +56,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.5",
+        "version": "0.0.6",
         "pkgPath": "mangas.js"
     },
     {
@@ -68,7 +68,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.5",
+        "version": "0.0.6",
         "pkgPath": "mangas.js"
     },
     {
@@ -80,7 +80,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.5",
+        "version": "0.0.6",
         "pkgPath": "mangas.js"
     },
     {
@@ -92,7 +92,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": true,
-        "version": "0.0.5",
+        "version": "0.0.6",
         "pkgPath": "mangas.js"
     }
 ];
@@ -209,7 +209,6 @@ class DefaultExtension extends MProvider {
             };
             const res = await this.client.get(nozomiUrl, headers);
 
-            // Extraer bytes de forma segura en QuickJS (bodyBytes o fallback a body string)
             let bytes = [];
             if (res.bodyBytes && res.bodyBytes.length > 0) {
                 bytes = res.bodyBytes;
@@ -400,15 +399,16 @@ class DefaultExtension extends MProvider {
     }
 
     // ==========================================
-    // 3. PÁGINAS DEL LECTOR
+    // 3. PÁGINAS DEL LECTOR (CON HEADERS PARA VISOR Y DESCARGAS)
     // ==========================================
     async getPageList(url) {
         const engine = this.getEngine();
         const base = this.source.baseUrl;
         const fullUrl = url.startsWith("http") ? url : `${base}${url}`;
+        const defaultHeaders = this.getHeaders(fullUrl);
 
         if (engine === "tmo") {
-            const res1 = await this.client.get(fullUrl, this.getHeaders(fullUrl));
+            const res1 = await this.client.get(fullUrl, defaultHeaders);
             let cascadeUrl = fullUrl.replace("/paginated", "/cascade");
             if (!cascadeUrl.includes("/cascade")) {
                 const doc1 = new Document(res1.body);
@@ -417,12 +417,17 @@ class DefaultExtension extends MProvider {
                     cascadeUrl = meta.split("url=")[1].replace("/paginated", "/cascade");
                 }
             }
-            const res2 = await this.client.get(cascadeUrl, { ...this.getHeaders(cascadeUrl), "Referer": fullUrl });
+            const res2 = await this.client.get(cascadeUrl, { ...defaultHeaders, "Referer": fullUrl });
             const doc2 = new Document(res2.body);
             const pages = [];
             for (const img of doc2.select("div.viewer-container img, img.viewer-img")) {
                 const src = img.attr("data-src") || img.attr("src");
-                if (src) pages.push(src.trim());
+                if (src) {
+                    pages.push({
+                        url: src.trim(),
+                        headers: { ...defaultHeaders, "Referer": cascadeUrl }
+                    });
+                }
             }
             return pages;
         }
@@ -432,21 +437,28 @@ class DefaultExtension extends MProvider {
             const capId = fullUrl.split("/capitulo/")[1]?.split("/")[0];
             const slug = fullUrl.split("comic-")[1];
             const apiUrl = `${olympusApi}/series/${slug}/chapters/${capId}?type=comic`;
-            const res = await this.client.get(apiUrl, this.getHeaders(apiUrl));
+            const res = await this.client.get(apiUrl, defaultHeaders);
             const json = JSON.parse(res.body);
-            return json.data?.chapter?.pages || [];
+            const rawPages = json.data?.chapter?.pages || [];
+            return rawPages.map(p => ({
+                url: p,
+                headers: defaultHeaders
+            }));
         }
 
         if (engine === "inmanga") {
             const capUuid = fullUrl.split("/").pop();
-            const res = await this.client.get(`${base}/chapter/chapterIndexControls?identification=${capUuid}`, this.getHeaders(fullUrl));
+            const res = await this.client.get(`${base}/chapter/chapterIndexControls?identification=${capUuid}`, defaultHeaders);
             const doc = new Document(res.body);
             const pages = [];
             for (const opt of doc.select("select#PageList option")) {
                 const pageId = opt.attr("value");
                 const pageNum = opt.text.trim();
                 if (pageId) {
-                    pages.push(`https://pack-yak.intomanga.com/images/manga/chapter/${capUuid}/page/${pageNum}/${pageId}`);
+                    pages.push({
+                        url: `https://pack-yak.intomanga.com/images/manga/chapter/${capUuid}/page/${pageNum}/${pageId}`,
+                        headers: defaultHeaders
+                    });
                 }
             }
             return pages;
@@ -455,40 +467,57 @@ class DefaultExtension extends MProvider {
         if (engine === "hitomi") {
             const ltnUrl = "https://ltn.gold-usergeneratedcontent.net";
             const id = fullUrl.match(/(\d+)\.html/)[1];
-            const ggRes = await this.client.get(`${ltnUrl}/gg.js`, this.getHeaders(fullUrl));
+            const ggRes = await this.client.get(`${ltnUrl}/gg.js`, defaultHeaders);
             const ggBody = ggRes.body;
 
+            // Extraer carpeta b (ej. '1733011200/')
             const bMatch = ggBody.match(/b:\s*'(\d+\/)'/);
             const bVal = bMatch ? bMatch[1] : "";
-            const oMatch = ggBody.match(/var\s+o\s*=\s*(\d)/);
-            let defaultO = oMatch ? parseInt(oMatch[1], 10) : 0;
+
+            // Extraer valor default de 'o' y los casos de excepción en m(g)
+            const defaultMatch = ggBody.match(/default:\s*return\s*(\d)/) || ggBody.match(/var\s+o\s*=\s*(\d)/);
+            const defaultO = defaultMatch ? parseInt(defaultMatch[1], 10) : 0;
+            const altO = defaultO === 0 ? 1 : 0;
 
             const cases = new Set();
-            for (const m of ggBody.matchAll(/case\s+(\d+):/g)) {
+            const caseRegex = /case\s+(\d+):/g;
+            let m;
+            while ((m = caseRegex.exec(ggBody)) !== null) {
                 cases.add(parseInt(m[1], 10));
             }
-            const oAltMatch = ggBody.match(/o\s*=\s*(\d);\s*break;/);
-            const altO = oAltMatch ? parseInt(oAltMatch[1], 10) : (defaultO === 0 ? 1 : 0);
 
-            const infoRes = await this.client.get(`${ltnUrl}/galleries/${id}.js`, this.getHeaders(fullUrl));
+            const infoRes = await this.client.get(`${ltnUrl}/galleries/${id}.js`, defaultHeaders);
             const info = JSON.parse(infoRes.body.replace(/^var\s+galleryinfo\s*=\s*/, "").replace(/;?\s*$/, ""));
+
+            const hitomiImgHeaders = {
+                "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1",
+                "Referer": `https://hitomi.la/reader/${id}.html`
+            };
 
             return info.files.map(file => {
                 const hash = file.hash;
                 const s = parseInt(hash.slice(-1) + hash.slice(-3, -1), 16);
                 const oVal = cases.has(s) ? altO : defaultO;
                 const subdomain = String.fromCharCode(97 + oVal) + "a";
-                return `https://${subdomain}.gold-usergeneratedcontent.net/webp/${bVal}${s}/${hash}.webp`;
+                return {
+                    url: `https://${subdomain}.gold-usergeneratedcontent.net/webp/${bVal}${s}/${hash}.webp`,
+                    headers: hitomiImgHeaders
+                };
             });
         }
 
         // Motor Madara
-        const res = await this.client.get(fullUrl, this.getHeaders(fullUrl));
+        const res = await this.client.get(fullUrl, defaultHeaders);
         const doc = new Document(res.body);
         const pages = [];
         for (const img of doc.select("div.page-break img, div.reading-content img")) {
             const src = img.attr("data-src") || img.attr("data-lazy-src") || img.attr("src");
-            if (src) pages.push(src.trim());
+            if (src) {
+                pages.push({
+                    url: src.trim(),
+                    headers: defaultHeaders
+                });
+            }
         }
         return pages;
     }
