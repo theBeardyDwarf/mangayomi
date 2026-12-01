@@ -1,0 +1,20 @@
+[
+  {
+    "name": "AnimeAV1",
+    "id": 891234567,
+    "lang": "es",
+    "baseUrl": "https://animeav1.com",
+    "apiUrl": "",
+    "iconUrl": "https://animeav1.com/favicon.ico",
+    "typeSource": "single",
+    "itemType": 1,
+    "isNsfw": false,
+    "version": "0.0.1",
+    "dateFormat": "",
+    "dateFormatLocale": "",
+    "pkgPath": "animeav1.js",
+    "sourceCodeUrl": "https://raw.githubusercontent.com/theBeardyDwarf/mangayomi/main/animeav1.js",
+    "sourceCodeLanguage": 1,
+    "hasCloudflare": false
+  }
+]
