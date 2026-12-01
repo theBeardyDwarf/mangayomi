@@ -8,7 +8,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.6",
+        "version": "0.0.7",
         "pkgPath": "mangas.js"
     },
     {
@@ -20,7 +20,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.6",
+        "version": "0.0.7",
         "pkgPath": "mangas.js"
     },
     {
@@ -32,7 +32,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.6",
+        "version": "0.0.7",
         "pkgPath": "mangas.js"
     },
     {
@@ -44,7 +44,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.6",
+        "version": "0.0.7",
         "pkgPath": "mangas.js"
     },
     {
@@ -56,7 +56,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.6",
+        "version": "0.0.7",
         "pkgPath": "mangas.js"
     },
     {
@@ -68,7 +68,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.6",
+        "version": "0.0.7",
         "pkgPath": "mangas.js"
     },
     {
@@ -80,7 +80,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.6",
+        "version": "0.0.7",
         "pkgPath": "mangas.js"
     },
     {
@@ -92,7 +92,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": true,
-        "version": "0.0.6",
+        "version": "0.0.7",
         "pkgPath": "mangas.js"
     }
 ];
@@ -399,7 +399,7 @@ class DefaultExtension extends MProvider {
     }
 
     // ==========================================
-    // 3. PÁGINAS DEL LECTOR (CON HEADERS PARA VISOR Y DESCARGAS)
+    // 3. PÁGINAS DEL LECTOR
     // ==========================================
     async getPageList(url) {
         const engine = this.getEngine();
@@ -470,21 +470,10 @@ class DefaultExtension extends MProvider {
             const ggRes = await this.client.get(`${ltnUrl}/gg.js`, defaultHeaders);
             const ggBody = ggRes.body;
 
-            // Extraer carpeta b (ej. '1733011200/')
-            const bMatch = ggBody.match(/b:\s*'(\d+\/)'/);
-            const bVal = bMatch ? bMatch[1] : "";
-
-            // Extraer valor default de 'o' y los casos de excepción en m(g)
-            const defaultMatch = ggBody.match(/default:\s*return\s*(\d)/) || ggBody.match(/var\s+o\s*=\s*(\d)/);
-            const defaultO = defaultMatch ? parseInt(defaultMatch[1], 10) : 0;
-            const altO = defaultO === 0 ? 1 : 0;
-
-            const cases = new Set();
-            const caseRegex = /case\s+(\d+):/g;
-            let m;
-            while ((m = caseRegex.exec(ggBody)) !== null) {
-                cases.add(parseInt(m[1], 10));
-            }
+            // Ejecutar gg.js directamente en un objeto aislado 'gg'
+            const gg = {};
+            const evalFn = new Function("gg", ggBody + "; return gg;");
+            evalFn(gg);
 
             const infoRes = await this.client.get(`${ltnUrl}/galleries/${id}.js`, defaultHeaders);
             const info = JSON.parse(infoRes.body.replace(/^var\s+galleryinfo\s*=\s*/, "").replace(/;?\s*$/, ""));
@@ -496,11 +485,13 @@ class DefaultExtension extends MProvider {
 
             return info.files.map(file => {
                 const hash = file.hash;
-                const s = parseInt(hash.slice(-1) + hash.slice(-3, -1), 16);
-                const oVal = cases.has(s) ? altO : defaultO;
-                const subdomain = String.fromCharCode(97 + oVal) + "a";
+                const s = gg.s(hash);
+                const m = gg.m(s);
+                const ext = file.haswebp ? "webp" : (file.hasavif ? "avif" : "webp");
+                const prefix = ext === "avif" ? "a" : "w";
+                const subdomain = `${prefix}${m + 1}`;
                 return {
-                    url: `https://${subdomain}.gold-usergeneratedcontent.net/webp/${bVal}${s}/${hash}.webp`,
+                    url: `https://${subdomain}.gold-usergeneratedcontent.net/${ext}/${gg.b}${s}/${hash}.${ext}`,
                     headers: hitomiImgHeaders
                 };
             });
