@@ -24,19 +24,16 @@ class DefaultExtension extends MProvider {
         };
     }
 
-    // 1. Populares
     async getPopular(page) {
         const url = `${this.source.baseUrl}/directorio?order=popular&p=${page}`;
         return await this.parseDirectory(url);
     }
 
-    // 2. Últimos actualizados
     async getLatestUpdates(page) {
         const url = `${this.source.baseUrl}/directorio?order=recent&p=${page}`;
         return await this.parseDirectory(url);
     }
 
-    // 3. Búsqueda
     async search(query, page, filters) {
         const url = `${this.source.baseUrl}/directorio?q=${encodeURIComponent(query)}&p=${page}`;
         return await this.parseDirectory(url);
@@ -60,7 +57,6 @@ class DefaultExtension extends MProvider {
         return { list, hasNextPage: list.length >= 12 };
     }
 
-    // 4. Detalles y lista de episodios
     async getDetail(url) {
         const fullUrl = url.startsWith("http") ? url : `${this.source.baseUrl}${url}`;
         const res = await this.client.get(fullUrl, this.getHeaders(fullUrl));
@@ -98,13 +94,11 @@ class DefaultExtension extends MProvider {
         };
     }
 
-    // 5. Extracción de servidores de video del episodio
     async getVideoList(url) {
         const fullUrl = url.startsWith("http") ? url : `${this.source.baseUrl}${url}`;
         const res = await this.client.get(fullUrl, this.getHeaders(fullUrl));
         const videos = [];
 
-        // Extraer enlaces de embeds desde el script interno (videos = [[...], ...]) o iframes
         const scriptMatch = res.body.match(/var\s+videos\s*=\s*(\[\[[\s\S]*?\]\]);/);
         const embedUrls = [];
 
@@ -117,7 +111,6 @@ class DefaultExtension extends MProvider {
             } catch (e) {}
         }
 
-        // Respaldo: buscar iframes directos en el HTML
         const doc = new Document(res.body);
         for (const iframe of doc.select("iframe")) {
             const src = iframe.attr("src") || iframe.attr("data-src");
