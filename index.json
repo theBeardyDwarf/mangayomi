@@ -32,6 +32,21 @@
   "itemType": 1,
   "sourceCodeLanguage": 1
 },
+    {
+  "name": "Hentaila",
+  "id": 9001001008,
+  "baseUrl": "https://hentaila.com",
+  "lang": "es",
+  "typeSource": "single",
+  "iconUrl": "https://hentaila.com/favicon.ico",
+  "isNsfw": true,
+  "hasCloudflare": false,
+  "sourceCodeUrl": "https://raw.githubusercontent.com/theBeardyDwarf/mangayomi/refs/heads/main/hentaila.js",
+  "version": "0.0.1",
+  "isManga": true,
+  "itemType": 0,
+  "sourceCodeLanguage": 1
+},
 
   {
     "name": "TuMangaOnline",
