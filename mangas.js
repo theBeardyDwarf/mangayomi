@@ -8,7 +8,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.9",
+        "version": "0.1.0",
         "pkgPath": "mangas.js"
     },
     {
@@ -20,7 +20,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.9",
+        "version": "0.1.0",
         "pkgPath": "mangas.js"
     },
     {
@@ -32,7 +32,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.9",
+        "version": "0.1.0",
         "pkgPath": "mangas.js"
     },
     {
@@ -44,7 +44,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.9",
+        "version": "0.1.0",
         "pkgPath": "mangas.js"
     },
     {
@@ -56,7 +56,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.9",
+        "version": "0.1.0",
         "pkgPath": "mangas.js"
     },
     {
@@ -68,7 +68,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.9",
+        "version": "0.1.0",
         "pkgPath": "mangas.js"
     },
     {
@@ -80,7 +80,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": false,
-        "version": "0.0.9",
+        "version": "0.1.0",
         "pkgPath": "mangas.js"
     },
     {
@@ -92,7 +92,7 @@ const mangayomiSources = [
         "typeSource": "multi",
         "itemType": 0,
         "isNsfw": true,
-        "version": "0.0.9",
+        "version": "0.1.0",
         "pkgPath": "mangas.js"
     }
 ];
@@ -468,7 +468,7 @@ class DefaultExtension extends MProvider {
             const ltnUrl = "https://ltn.gold-usergeneratedcontent.net";
             const id = fullUrl.match(/(\d+)\.html/)[1];
             const ggRes = await this.client.get(`${ltnUrl}/gg.js`, defaultHeaders);
-            const gg = (new Function(ggRes.body + "\nreturn gg;"))();
+            const gg = (new Function("var gg = {};\n" + ggRes.body + "\nreturn gg;"))();
 
             const infoRes = await this.client.get(`${ltnUrl}/galleries/${id}.js`, defaultHeaders);
             const info = JSON.parse(infoRes.body.replace(/^var\s+galleryinfo\s*=\s*/, "").replace(/;?\s*$/, ""));
